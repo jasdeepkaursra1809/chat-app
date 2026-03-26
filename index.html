@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<title>Chat App</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 flex items-center justify-center h-screen">
+
+<div class="w-96 bg-white p-5 rounded shadow">
+
+<h1 class="text-xl font-bold mb-3">Chat App</h1>
+
+<p>Online Users: <span id="onlineCount">0</span></p>
+
+<h3>Signup</h3>
+
+<input id="signupUser" placeholder="Username" class="border p-2 w-full mb-2">
+<input id="signupPass" type="password" placeholder="Password" class="border p-2 w-full mb-2">
+
+<button onclick="signup()" class="bg-green-500 text-white p-2 w-full mb-3">Signup</button>
+
+<h3>Login</h3>
+
+<input id="loginUser" placeholder="Username" class="border p-2 w-full mb-2">
+<input id="loginPass" type="password" placeholder="Password" class="border p-2 w-full mb-2">
+
+<button onclick="login()" class="bg-blue-500 text-white p-2 w-full mb-3">Login</button>
+
+<input id="username" placeholder="Display Name" class="border p-2 w-full mb-2">
+<input id="room" placeholder="Room Name" class="border p-2 w-full mb-2">
+
+<button onclick="joinRoom()" class="bg-purple-500 text-white p-2 w-full mb-3">Join Room</button>
+
+<ul id="messages" class="border h-40 overflow-y-auto p-2 mb-2"></ul>
+
+<input id="messageInput" placeholder="Type message" class="border p-2 w-full mb-2">
+
+<button onclick="sendMessage()" class="bg-green-500 text-white p-2 w-full mb-2">Send</button>
+
+<input type="file" id="fileInput" class="mb-2">
+
+<button onclick="sendFile()" class="bg-gray-700 text-white p-2 w-full">Send File</button>
+
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+
+<script>
+
+const socket = io();
+
+async function signup(){
+
+const username = document.getElementById("signupUser").value;
+const password = document.getElementById("signupPass").value;
+
+const res = await fetch("/signup",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({username,password})
+});
+
+const data = await res.json();
+alert(data.message);
+}
+
+async function login(){
+
+const username = document.getElementById("loginUser").value;
+const password = document.getElementById("loginPass").value;
+
+const res = await fetch("/login",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({username,password})
+});
+
+const data = await res.json();
+alert(data.message);
+}
+
+function joinRoom(){
+
+const room = document.getElementById("room").value;
+
+socket.emit("joinRoom",room);
+
+document.getElementById("messages").innerHTML="";
+}
+
+function sendMessage(){
+
+const username = document.getElementById("username").value;
+const message = document.getElementById("messageInput").value;
+const room = document.getElementById("room").value;
+
+const time = new Date().toLocaleTimeString();
+
+socket.emit("chat message",{username,message,time,room});
+
+document.getElementById("messageInput").value="";
+}
+
+async function sendFile(){
+
+const file = document.getElementById("fileInput").files[0];
+
+const formData = new FormData();
+
+formData.append("file",file);
+
+const res = await fetch("/upload",{method:"POST",body:formData});
+
+const data = await res.json();
+
+const room = document.getElementById("room").value;
+
+socket.emit("chat message",{
+username:"File",
+message:data.file,
+time:new Date().toLocaleTimeString(),
+room
+});
+}
+
+socket.on("chat message",(data)=>{
+
+const li = document.createElement("li");
+
+li.textContent =
+data.username+" : "+data.message+" ("+data.time+")";
+
+document.getElementById("messages").appendChild(li);
+});
+
+socket.on("oldMessages",(messages)=>{
+
+messages.forEach(msg=>{
+
+const li = document.createElement("li");
+
+li.textContent =
+msg.username+" : "+msg.message+" ("+msg.time+")";
+
+document.getElementById("messages").appendChild(li);
+
+});
+});
+
+socket.on("userCount",(count)=>{
+
+document.getElementById("onlineCount").innerText = count;
+
+});
+
+</script>
+
+</body>
+</html>
